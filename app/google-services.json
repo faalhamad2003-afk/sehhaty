@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "399432918232",
+    "project_id": "sehhaty-e2956",
+    "storage_bucket": "sehhaty-e2956.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:399432918232:android:56e9b061b89ce6e857a3ad",
+        "android_client_info": {
+          "package_name": "com.uni.sehhaty"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDEC4Pcebx92S-uliPFYwNZYiY72nQjNEw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

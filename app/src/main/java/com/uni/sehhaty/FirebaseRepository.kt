@@ -1,0 +1,240 @@
+package com.uni.sehhaty
+
+import android.util.Log
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.ktx.firestore
+import com.google.firebase.ktx.Firebase
+import com.uni.sehhaty.Utilitie.Appointment
+import com.uni.sehhaty.Utilitie.Doctor
+import com.uni.sehhaty.Utilitie.Hospital
+import com.uni.sehhaty.Utilitie.UserProfile
+import kotlinx.coroutines.tasks.await
+import java.util.*
+
+class FirebaseRepository {
+    private val auth = FirebaseAuth.getInstance()
+    private val db: FirebaseFirestore = Firebase.firestore
+
+    // Get current user ID (from Firebase Authentication)
+    private val currentUserId: String?
+        get() = auth.currentUser?.uid
+
+    // ================= Hospitals =================
+    suspend fun getAllHospitals(): List<Hospital> {
+        return try {
+            val snapshot = db.collection("Hospitals")
+                .get()
+                .await()
+            val hospitals = snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Hospital::class.java)?.copy(id = doc.id)
+            }
+            Log.d("FirebaseRepository", "Fetched ${hospitals.size} hospitals: $hospitals")
+            hospitals
+        } catch (e: Exception) {
+            Log.e("FirebaseRepository", "Error fetching hospitals: ${e.message}", e)
+            emptyList()
+        }
+    }
+
+    suspend fun getHospitalById(hospitalId: String): Hospital? {
+        return try {
+            db.collection("Hospitals")
+                .document(hospitalId)
+                .get()
+                .await()
+                .toObject(Hospital::class.java)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ================= Doctors =================
+    suspend fun getAllDoctors(): List<Doctor> {
+        return try {
+            db.collection("Doctors" +
+                    "")
+                .get()
+                .await()
+                .toObjects(Doctor::class.java)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun getDoctorsByHospital(hospitalId: String): List<Doctor> {
+        return try {
+            db.collection("Doctors")
+                .whereEqualTo("hospitalId", hospitalId)
+                .get()
+                .await()
+                .toObjects(Doctor::class.java)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun getDoctorById(doctorId: String): Doctor? {
+        return try {
+            db.collection("Doctors")
+                .document(doctorId)
+                .get()
+                .await()
+                .toObject(Doctor::class.java)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ================= Appointments =================
+    suspend fun createAppointment(
+        doctorId: String,
+        hospitalId: String,
+        date: String,
+        time: String,
+        clinickName : String,
+        doctorName :String,
+    ): String? {
+        val userId = currentUserId ?: return null
+
+        val appointment = Appointment(
+            userId = userId,
+            doctorId = doctorId,
+            hospitalId = hospitalId,
+            date = date,
+            time = time,
+            status = "Scheduled",
+            clinicName = clinickName,
+            doctorName = doctorName
+        )
+
+        return try {
+            val ref = db.collection("Appointments").add(appointment).await()
+            ref.id
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun getUserAppointments(): List<Appointment> {
+        val userId = currentUserId ?: return emptyList()
+
+        return try {
+            Log.d("T!@#","User ID :${userId}")
+            db.collection("Appointments")
+                .whereEqualTo("userId", userId)
+                .get()
+                .await()
+                .toObjects(Appointment::class.java)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun getAppointmentsByHospital(hospitalId: String): List<Appointment> {
+        val userId = currentUserId ?: return emptyList()
+
+        return try {
+            db.collection("Appointments")
+                .whereEqualTo("userId", userId)
+                .whereEqualTo("hospitalId", hospitalId)
+                .get()
+                .await()
+                .toObjects(Appointment::class.java)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun updateAppointmentStatus(appointmentId: String, newStatus: String): Boolean {
+        return try {
+            db.collection("Appointments")
+                .document(appointmentId)
+                .update("status", newStatus)
+                .await()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun cancelAppointment(appointmentId: String): Boolean {
+        return updateAppointmentStatus(appointmentId, "Cancelled")
+    }
+
+    // ================= User Profile =================
+    suspend fun saveUserProfile(
+        firstName: String,
+        lastName: String,
+        phone: String
+    ): Boolean {
+        val userId = currentUserId ?: return false
+        val email = auth.currentUser?.email ?: ""
+
+        val userProfile = UserProfile(
+            uid = userId,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email
+        )
+
+        return try {
+            db.collection("Users")
+                .document(userId)
+                .set(userProfile)
+                .await()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun getUserProfile(): UserProfile? {
+        val userId = currentUserId ?: return null
+        Log.d("G!@#","currentID :${userId}")
+
+        return try {
+            db.collection("Users")
+                .document(userId)
+                .get()
+                .await()
+                .toObject(UserProfile::class.java)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ================= Search =================
+    suspend fun searchDoctors(): List<Doctor> {
+        return try {
+            val snapshot = db.collection("Doctors")
+                .get()
+                .await()
+            snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Doctor::class.java)?.copy(id = doc.id)
+            }.also { Log.d("FirebaseRepository", "Doctors retrieved: ${it.size}") }
+        } catch (e: Exception) {
+            Log.e("FirebaseRepository", "Error fetching doctors: ${e.message}", e)
+            emptyList()
+        }
+    }
+
+    suspend fun searchHospitals(): List<Hospital> {
+        return try {
+            val snapshot = db.collection("Hospitals")
+                .orderBy("name")
+                .get()
+                .await()
+            snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Hospital::class.java)?.copy(id = doc.id)
+            }.also { Log.d("FirebaseRepository", "Hospitals retrieved: ${it.size}") }
+        } catch (e: Exception) {
+            Log.e("FirebaseRepository", "Error fetching hospitals: ${e.message}", e)
+            emptyList()
+        }
+    }
+}
+
+
